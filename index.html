@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Capture Webcam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+
+  <!-- PAGE PRINCIPALE -->
+  <div class="bg-white p-6 rounded shadow w-full max-w-md">
+    <label class="block text-sm font-medium mb-2">Photo</label>
+
+    <div class="flex gap-2">
+      <input
+        id="photoInput"
+        type="file"
+        accept="image/*"
+        class="flex-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4
+               file:rounded file:border-0 file:text-sm file:font-semibold
+               file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+      />
+
+      <button
+        id="openCameraBtn"
+        type="button"
+        class="px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+        title="Prendre une photo"
+      >
+        📷
+      </button>
+    </div>
+  </div>
+
+  <!-- MODALE CAMERA -->
+  <div
+    id="cameraModal"
+    class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-50"
+  >
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-xl p-4">
+      <h2 class="text-lg font-semibold mb-4">Prendre une photo</h2>
+
+      <!-- Sélecteur caméra -->
+      <div class="mb-3">
+        <label class="text-sm font-medium">Source caméra</label>
+        <select
+          id="cameraSelect"
+          class="mt-1 block w-full rounded border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+        ></select>
+      </div>
+
+      <!-- VIDEO / CANVAS (ratio correct) -->
+        <div class="relative bg-black rounded overflow-hidden mb-4 aspect-video">
+        <video
+            id="video"
+            autoplay
+            playsinline
+            class="absolute inset-0 w-full h-full object-contain"
+        ></video>
+
+        <canvas
+            id="canvas"
+            class="absolute inset-0 w-full h-full hidden"
+        ></canvas>
+        </div>
+
+
+      <!-- ACTIONS -->
+      <div class="flex justify-between items-center">
+        <div class="flex gap-2">
+          <button
+            id="captureBtn"
+            class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+          >
+            Prendre
+          </button>
+
+          <button
+            id="retakeBtn"
+            class="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 hidden"
+          >
+            Reprendre
+          </button>
+        </div>
+
+        <div class="flex gap-2">
+          <button
+            id="confirmBtn"
+            class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 hidden"
+          >
+            Garder
+          </button>
+
+          <button
+            id="closeBtn"
+            class="px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500"
+          >
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const openCameraBtn = document.getElementById('openCameraBtn');
+  const cameraModal = document.getElementById('cameraModal');
+  const cameraSelect = document.getElementById('cameraSelect');
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+
+  const captureBtn = document.getElementById('captureBtn');
+  const retakeBtn = document.getElementById('retakeBtn');
+  const confirmBtn = document.getElementById('confirmBtn');
+  const closeBtn = document.getElementById('closeBtn');
+
+  const photoInput = document.getElementById('photoInput');
+
+  let currentStream = null;
+  let capturedBlob = null;
+
+  /* =============================
+     OUVERTURE MODALE
+  ============================== */
+  openCameraBtn.addEventListener('click', async () => {
+    cameraModal.classList.remove('hidden');
+    cameraModal.classList.add('flex');
+
+    await loadCameras();
+  });
+
+  /* =============================
+     FERMETURE MODALE
+  ============================== */
+  closeBtn.addEventListener('click', () => {
+    stopStream();
+    resetCapture();
+    cameraModal.classList.add('hidden');
+    cameraModal.classList.remove('flex');
+  });
+
+  /* =============================
+     LISTER LES CAMERAS
+  ============================== */
+  async function loadCameras() {
+    try {
+      // Demande minimale d’autorisation pour avoir les labels
+      await navigator.mediaDevices.getUserMedia({ video: true });
+
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+      cameraSelect.innerHTML = '';
+      videoDevices.forEach((device, index) => {
+        const option = document.createElement('option');
+        option.value = device.deviceId;
+        option.text = device.label || `Caméra ${index + 1}`;
+        cameraSelect.appendChild(option);
+      });
+
+      if (videoDevices.length > 0) {
+        startCamera(videoDevices[0].deviceId);
+      }
+    } catch (err) {
+      alert('Autorisation caméra refusée ou indisponible.');
+      console.error(err);
+    }
+  }
+
+  cameraSelect.addEventListener('change', () => {
+    startCamera(cameraSelect.value);
+  });
+
+  /* =============================
+     DEMARRER CAMERA
+  ============================== */
+  async function startCamera(deviceId) {
+    stopStream();
+
+    currentStream = await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: deviceId } }
+    });
+
+    video.srcObject = currentStream;
+  }
+
+  function stopStream() {
+    if (currentStream) {
+      currentStream.getTracks().forEach(track => track.stop());
+      currentStream = null;
+    }
+  }
+
+  /* =============================
+     CAPTURE PHOTO
+  ============================== */
+  captureBtn.addEventListener('click', () => {
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    ctx.drawImage(video, 0, 0);
+
+    canvas.toBlob(blob => {
+      capturedBlob = blob;
+    }, 'image/jpeg');
+
+    video.classList.add('hidden');
+    canvas.classList.remove('hidden');
+
+    captureBtn.classList.add('hidden');
+    retakeBtn.classList.remove('hidden');
+    confirmBtn.classList.remove('hidden');
+  });
+
+  retakeBtn.addEventListener('click', () => {
+    resetCapture();
+  });
+
+  function resetCapture() {
+    capturedBlob = null;
+    video.classList.remove('hidden');
+    canvas.classList.add('hidden');
+
+    captureBtn.classList.remove('hidden');
+    retakeBtn.classList.add('hidden');
+    confirmBtn.classList.add('hidden');
+  }
+
+  /* =============================
+     CONFIRMATION PHOTO
+  ============================== */
+  confirmBtn.addEventListener('click', () => {
+    if (!capturedBlob) return;
+
+    const file = new File([capturedBlob], 'photo.jpg', {
+      type: 'image/jpeg'
+    });
+
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(file);
+
+    photoInput.files = dataTransfer.files;
+
+    closeBtn.click();
+  });
+</script>
+
+</body>
+</html>

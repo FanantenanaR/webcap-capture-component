@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Page Projet – Simulation</title>
+
+  <!-- Tailwind du projet hôte -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- JS marque blanche -->
+  <script src="./webcapture/webcam-capture.js" defer></script>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- HEADER SIMULÉ -->
+  <header class="bg-blue-700 text-white px-6 py-4">
+    <h1 class="text-xl font-semibold">Application de gestion</h1>
+  </header>
+
+  <!-- CONTENU PRINCIPAL -->
+  <main class="p-6 max-w-3xl mx-auto">
+    <div class="bg-white rounded shadow p-6 space-y-6">
+
+      <h2 class="text-lg font-semibold">Formulaire VISA</h2>
+
+      <!-- AUTRES CHAMPS -->
+      <div>
+        <label class="block text-sm font-medium mb-1">Nom</label>
+        <input
+          type="text"
+          class="w-full rounded border px-3 py-2"
+          placeholder="Nom de la personne"
+        />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Prénom</label>
+        <input
+          type="text"
+          class="w-full rounded border px-3 py-2"
+          placeholder="Prénom de la personne"
+        />
+      </div>
+
+      <!-- INPUT PHOTO + WEBCAM -->
+      <div>
+        <label class="block text-sm font-medium mb-2">Photo</label>
+
+        <div class="flex items-center gap-3">
+          <input
+            id="photoInput"
+            type="file"
+            accept="image/*"
+            class="block w-full text-sm text-gray-500
+                   file:mr-4 file:py-2 file:px-4
+                   file:rounded file:border-0
+                   file:text-sm file:font-semibold
+                   file:bg-blue-50 file:text-blue-700
+                   hover:file:bg-blue-100"
+          />
+
+          <!-- COMPOSANT MARQUE BLANCHE -->
+          <webcam-capture
+            target-input="photoInput"
+          ></webcam-capture>
+        </div>
+
+        <p class="text-xs text-gray-500 mt-1">
+          Vous pouvez importer une photo ou utiliser la caméra.
+        </p>
+
+        <!-- PREVIEW ZONE -->
+        <div id="previewContainer" class="mt-4 hidden">
+          <p class="text-sm font-medium mb-2">Aperçu :</p>
+          <img id="photoPreview" class="w-32 h-32 object-cover rounded border" />
+        </div>
+      </div>
+
+      <!-- BOUTONS FORMULAIRE -->
+      <div class="flex justify-end gap-2 pt-4">
+        <button class="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300">
+          Annuler
+        </button>
+        <button class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+          Enregistrer
+        </button>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const photoInput = document.getElementById('photoInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const photoPreview = document.getElementById('photoPreview');
+
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          photoPreview.src = e.target.result;
+          previewContainer.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      } else {
+        previewContainer.classList.add('hidden');
+      }
+    });
+  </script>
+
+</body>
+</html>
